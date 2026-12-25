@@ -30,11 +30,15 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/wrapper-validation@v4
       - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
       - name: Android SDK 37.0
         run: |
-          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
-          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          manager="$(command -v sdkmanager || true)"
+          [[ -n "$manager" ]] || manager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$manager"
+          "$manager" --sdk_root="$sdk_root" "platforms;android-37.0" "build-tools;36.0.0"
+          test -f "$sdk_root/platforms/android-37.0/android.jar"
       - name: Сборка приложения, JVM-тесты и APK инструментальных тестов
         run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
       - name: Android Lint
@@ -70,11 +74,15 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
       - name: Android SDK 37.0
         run: |
-          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
-          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          manager="$(command -v sdkmanager || true)"
+          [[ -n "$manager" ]] || manager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$manager"
+          "$manager" --sdk_root="$sdk_root" "platforms;android-37.0" "build-tools;36.0.0"
+          test -f "$sdk_root/platforms/android-37.0/android.jar"
       # Только disposable эмулятор; UI-тесты сбрасывают учебное хранилище приложения.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
