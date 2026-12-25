@@ -1,0 +1,93 @@
+name: Android — Модуль 1
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_device_tests:
+        description: Запустить UI-тесты на отдельном Android-эмуляторе
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - name: Android SDK 37.0
+        run: |
+          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "platform-tools"
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+      - name: Сборка приложения, JVM-тесты и APK инструментальных тестов
+        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
+      - name: Android Lint
+        if: success()
+        run: ./gradlew --no-daemon :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: module1-build-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: module1-debug-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+
+  emulator:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_device_tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - name: Android SDK 37.0
+        run: |
+          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
+      # Только disposable эмулятор; UI-тесты сбрасывают учебное хранилище приложения.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: module1-device-reports
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+          if-no-files-found: warn

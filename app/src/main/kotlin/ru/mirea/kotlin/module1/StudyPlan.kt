@@ -1,5 +1,8 @@
 package ru.mirea.kotlin.module1
 
+const val MAX_TASKS = 200
+const val MAX_NOTE_LENGTH = 500
+
 enum class Priority(val title: String, val rank: Int) {
     NORMAL("Обычный", 0), HIGH("Высокий", 1)
 }
@@ -19,7 +22,7 @@ data class StudyTask(
 
 sealed interface TaskDraft {
     data class Accepted(val task: StudyTask) : TaskDraft
-    data class Invalid(val titleError: String?, val minutesError: String?) : TaskDraft
+    data class Invalid(val titleError: String?, val minutesError: String?, val noteError: String? = null) : TaskDraft
 }
 
 fun draftTask(id: Int, title: String, minutes: String, note: String, priority: Priority): TaskDraft {
@@ -31,8 +34,12 @@ fun draftTask(id: Int, title: String, minutes: String, note: String, priority: P
         else -> null
     }
     val minutesError = if (duration == null || duration !in 1..240) "Укажите число от 1 до 240" else null
-    if (titleError != null || minutesError != null) return TaskDraft.Invalid(titleError, minutesError)
-    return TaskDraft.Accepted(StudyTask(id, titleClean, requireNotNull(duration), priority, note.trim().ifEmpty { null }))
+    val noteClean = note.trim()
+    val noteError = if (noteClean.length > MAX_NOTE_LENGTH) "Заметка не длиннее $MAX_NOTE_LENGTH символов" else null
+    if (titleError != null || minutesError != null || noteError != null) {
+        return TaskDraft.Invalid(titleError, minutesError, noteError)
+    }
+    return TaskDraft.Accepted(StudyTask(id, titleClean, requireNotNull(duration), priority, noteClean.ifEmpty { null }))
 }
 
 fun toggleTask(tasks: List<StudyTask>, id: Int): List<StudyTask> =
